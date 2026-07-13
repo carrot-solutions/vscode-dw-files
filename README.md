@@ -98,3 +98,31 @@ Context menu commands:
 3. Click the matching upload/download command for file or folder.
 
 The command runs in an integrated terminal named `DW Upload`.
+
+## Publish packaging
+
+One-time setup:
+
+```sh
+npm install -g @vscode/vsce
+```
+
+Login to VS Marketplace publisher:
+
+```sh
+vsce login carrot-solutions-pty-ltd
+```
+
+When prompted, paste your Azure DevOps Personal Access Token (PAT).
+
+Create the extension package (`.vsix`):
+
+```sh
+vsce package
+```
+
+Optional publish command:
+
+```sh
+vsce publish
+```

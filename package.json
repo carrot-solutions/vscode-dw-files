@@ -7,7 +7,18 @@
   "author": {
     "name": "Carrot Solutions Pty Ltd"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/carrot-solutions/vscode-dw-files.git"
+  },
   "license": "MIT",
+  "files": [
+    "extension.js",
+    "package.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
