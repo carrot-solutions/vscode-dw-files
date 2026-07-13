@@ -1,0 +1,75 @@
+{
+  "name": "dw-files",
+  "displayName": "DW Files",
+  "description": "Adds an Explorer context action to manage files in DW.",
+  "version": "0.0.1",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:dw.uploadSelectedFile",
+    "onCommand:dw.downloadSelectedFile",
+    "onCommand:dw.uploadSelectedFolder",
+    "onCommand:dw.downloadSelectedFolder",
+    "onCommand:dw.uploadSelectedFileWithProfile"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "dw.uploadSelectedFile",
+        "title": "DW: Upload Selected File"
+      },
+      {
+        "command": "dw.downloadSelectedFile",
+        "title": "DW: Download Selected File"
+      },
+      {
+        "command": "dw.uploadSelectedFolder",
+        "title": "DW: Upload Selected Folder"
+      },
+      {
+        "command": "dw.downloadSelectedFolder",
+        "title": "DW: Download Selected Folder"
+      },
+      {
+        "command": "dw.uploadSelectedFileWithProfile",
+        "title": "DW: Switch Profile"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "dw.uploadSelectedFile",
+          "group": "navigation@98",
+          "when": "resourceScheme == file && !explorerResourceIsFolder && dwUpload.configValid"
+        },
+        {
+          "command": "dw.downloadSelectedFile",
+          "group": "navigation@99",
+          "when": "resourceScheme == file && !explorerResourceIsFolder && dwUpload.configValid"
+        },
+        {
+          "command": "dw.uploadSelectedFolder",
+          "group": "navigation@98",
+          "when": "resourceScheme == file && explorerResourceIsFolder && dwUpload.configValid"
+        },
+        {
+          "command": "dw.downloadSelectedFolder",
+          "group": "navigation@99",
+          "when": "resourceScheme == file && explorerResourceIsFolder && dwUpload.configValid"
+        },
+        {
+          "command": "dw.uploadSelectedFileWithProfile",
+          "group": "navigation@100",
+          "when": "resourceScheme == file && dwUpload.configValid"
+        }
+      ]
+    }
+  }
+}
