@@ -1,22 +1,37 @@
 {
   "name": "dw-files",
   "displayName": "DW Files",
-  "description": "Adds an Explorer context action to manage files in DW.",
+  "description": "Upload and download Dynamicweb files and folders from Explorer.",
   "version": "0.0.1",
-  "publisher": "local",
+  "publisher": "carrot-solutions-pty-ltd",
+  "author": {
+    "name": "Carrot Solutions Pty Ltd"
+  },
+  "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "Other"
   ],
+  "keywords": [
+    "dynamicweb",
+    "dw",
+    "files",
+    "upload",
+    "download"
+  ],
+  "galleryBanner": {
+    "color": "#1d6f42",
+    "theme": "dark"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
   "activationEvents": [
-    "onStartupFinished",
-    "onCommand:dw.uploadSelectedFile",
-    "onCommand:dw.downloadSelectedFile",
-    "onCommand:dw.uploadSelectedFolder",
-    "onCommand:dw.downloadSelectedFolder",
-    "onCommand:dw.uploadSelectedFileWithProfile"
+    "onStartupFinished"
   ],
   "main": "./extension.js",
   "contributes": {
