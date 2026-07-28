@@ -12,3 +12,7 @@ All notable changes to this project are documented in this file.
 ## 0.0.2 - 2026-07-28
 
 - Enhance upload and download commands with verification and createEmpty option
+
+## 0.0.3 - 2026-07-28
+
+- Fix download folder command and streamline local destination path logic in extension.js
