@@ -12,25 +12,25 @@ Adds Explorer context actions:
 Upload:
 
 ```sh
-dw env <env-name> && dw files ./DWProject.Files/Files/path/to/file.ext /path/to --import --overwrite
+dw env <env-name> && dw files ./DWProject.Files/Files/path/to/file.ext /path/to --import --overwrite --createEmpty
 ```
 
 Upload folder:
 
 ```sh
-dw env <env-name> && dw files ./DWProject.Files/Files/path/to/folder /path/to --import --overwrite --asDirectory
+dw env <env-name> && dw files ./DWProject.Files/Files/path/to/folder /path/to --import --overwrite --createEmpty --asDirectory
 ```
 
 Download:
 
 ```sh
-dw env <env-name> && dw files ./DWProject.Files/Files/path/to/file.ext /path/to --export --overwrite
+dw env <env-name> && dw files /path/to/file.ext ./DWProject.Files/Files/path/to --export --overwrite
 ```
 
 Download folder:
 
 ```sh
-dw env <env-name> && dw files ./DWProject.Files/Files/path/to/folder /path/to --export --overwrite --asDirectory
+dw env <env-name> && dw files /path/to/folder ./DWProject.Files/Files/path/to/folder --export --overwrite --asDirectory
 ```
 
 The file paths are generated from the selected file.

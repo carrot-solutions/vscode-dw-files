@@ -304,14 +304,35 @@ function resolveUploadPaths(fileUri, options = {}) {
 }
 
 function runUpload(paths) {
-  runDwFilesBatch(paths, '--import');
+  runDwFilesBatch(paths, 'import');
 }
 
 function runDownload(paths) {
-  runDwFilesBatch(paths, '--export');
+  runDwFilesBatch(paths, 'export');
 }
 
-function runDwFilesBatch(pathsInput, modeFlag) {
+function buildVerificationCommand(paths, mode) {
+  if (mode === 'import') {
+    if (paths.isDirectory) {
+      return '';
+    }
+
+    const remoteDirPath = paths.remotePath;
+    const fileName = path.posix.basename(paths.contextRelativePath || paths.workspaceRelativePath);
+    const warning = `DW Files WARNING: upload could not be verified for ${paths.workspaceRelativePath}`;
+    return `dw files ${shellQuote(remoteDirPath)} -l -f | grep -F -- ${shellQuote(fileName)} >/dev/null || echo ${shellQuote(warning)}`;
+  }
+
+  if (paths.isDirectory) {
+    const warning = `DW Files WARNING: download could not be verified for ${paths.workspaceRelativePath}`;
+    return `[ -d ${shellQuote(paths.workspaceRelativePath)} ] || echo ${shellQuote(warning)}`;
+  }
+
+  const warning = `DW Files WARNING: download could not be verified for ${paths.workspaceRelativePath}`;
+  return `[ -f ${shellQuote(paths.workspaceRelativePath)} ] || echo ${shellQuote(warning)}`;
+}
+
+function runDwFilesBatch(pathsInput, mode) {
   const pathsList = Array.isArray(pathsInput) ? pathsInput : [pathsInput];
   if (pathsList.length === 0) {
     return;
@@ -337,7 +358,29 @@ function runDwFilesBatch(pathsInput, modeFlag) {
       `dw env ${shellQuote(first.profile.env)}`,
       ...groupPaths.map((paths) => {
         const asDirectoryFlag = paths.isDirectory ? ' --asDirectory' : '';
-        return `dw files ${shellQuote(paths.workspaceRelativePath)} ${shellQuote(paths.remotePath)} ${modeFlag} --overwrite${asDirectoryFlag}`;
+        let transferCommand;
+
+        if (mode === 'import') {
+          // Import expects: local source path, then remote destination path.
+          transferCommand = `dw files ${shellQuote(paths.workspaceRelativePath)} ${shellQuote(paths.remotePath)} --import --overwrite --createEmpty${asDirectoryFlag}`;
+        } else {
+          // Export expects: remote source path, then local destination path.
+          const remoteSourcePath = paths.contextRelativePath
+            ? `/${paths.contextRelativePath}`
+            : '/';
+          const localDestinationPath = paths.isDirectory
+            ? shellQuote(paths.workspaceRelativePath)
+            : shellQuote(path.posix.dirname(paths.workspaceRelativePath));
+
+          transferCommand = `dw files ${shellQuote(remoteSourcePath)} ${localDestinationPath} --export --overwrite${asDirectoryFlag}`;
+        }
+
+        const verificationCommand = buildVerificationCommand(paths, mode);
+        if (!verificationCommand) {
+          return transferCommand;
+        }
+
+        return `${transferCommand} && ${verificationCommand}`;
       })
     ];
 
