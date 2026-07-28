@@ -8,3 +8,7 @@ All notable changes to this project are documented in this file.
 - Added support for selecting and processing multiple files.
 - Added folder upload and download support with --asDirectory.
 - Added profile switching support from Explorer context menu.
+
+## 0.0.2 - 2026-07-28
+
+- Enhance upload and download commands with verification and createEmpty option
