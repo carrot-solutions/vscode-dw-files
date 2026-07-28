@@ -368,9 +368,7 @@ function runDwFilesBatch(pathsInput, mode) {
           const remoteSourcePath = paths.contextRelativePath
             ? `/${paths.contextRelativePath}`
             : '/';
-          const localDestinationPath = paths.isDirectory
-            ? shellQuote(paths.workspaceRelativePath)
-            : shellQuote(path.posix.dirname(paths.workspaceRelativePath));
+          const localDestinationPath = shellQuote(path.posix.dirname(paths.workspaceRelativePath));
 
           transferCommand = `dw files ${shellQuote(remoteSourcePath)} ${localDestinationPath} --export --overwrite${asDirectoryFlag}`;
         }

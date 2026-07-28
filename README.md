@@ -30,7 +30,7 @@ dw env <env-name> && dw files /path/to/file.ext ./DWProject.Files/Files/path/to 
 Download folder:
 
 ```sh
-dw env <env-name> && dw files /path/to/folder ./DWProject.Files/Files/path/to/folder --export --overwrite --asDirectory
+dw env <env-name> && dw files /path/to/folder ./DWProject.Files/Files/path/to --export --overwrite --asDirectory
 ```
 
 The file paths are generated from the selected file.
