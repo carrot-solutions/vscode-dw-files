@@ -2,7 +2,7 @@
   "name": "dw-files",
   "displayName": "DW Files",
   "description": "Upload and download Dynamicweb files and folders from Explorer.",
-  "version": "0.0.3",
+  "version": "0.0.5",
   "publisher": "carrot-solutions-pty-ltd",
   "author": {
     "name": "Carrot Solutions Pty Ltd"

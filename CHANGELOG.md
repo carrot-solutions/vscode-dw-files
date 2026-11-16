@@ -16,3 +16,8 @@ All notable changes to this project are documented in this file.
 ## 0.0.3 - 2026-07-28
 
 - Fix download folder command and streamline local destination path logic in extension.js
+
+## 0.0.4 - 2026-08-25
+
+- Fix folder upload destination so selected folders are created at their own remote path instead of uploading contents to the parent/root path.
+- Add recursive post-upload folder verification to check that the uploaded folder and all local subfolders exist on the server.

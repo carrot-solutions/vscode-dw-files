@@ -292,11 +292,13 @@ function resolveUploadPaths(fileUri, options = {}) {
 
   const remoteFolder = path.posix.dirname(contextRelativePath || '.');
   const remotePath = remoteFolder === '.' ? '/' : `/${remoteFolder}`;
+  const remoteDirectoryPath = contextRelativePath ? `/${normalizeRelPath(contextRelativePath)}` : '/';
   return {
     workspaceRoot,
     workspaceRelativePath,
     contextRelativePath,
     remotePath,
+    remoteDirectoryPath,
     isDirectory: stat.isDirectory(),
     profile: selectedProfile,
     settings
@@ -311,10 +313,63 @@ function runDownload(paths) {
   runDwFilesBatch(paths, 'export');
 }
 
+function getDirectoryVerificationTargets(paths) {
+  if (!paths.isDirectory) {
+    return [];
+  }
+
+  const localRoot = path.join(paths.workspaceRoot, paths.workspaceRelativePath);
+  const remoteRoot = paths.remoteDirectoryPath || '/';
+  const remoteDirs = [remoteRoot];
+  const pending = [''];
+
+  while (pending.length > 0) {
+    const relativeDir = pending.pop();
+    const currentDir = relativeDir
+      ? path.join(localRoot, relativeDir)
+      : localRoot;
+
+    let entries = [];
+    try {
+      entries = fs.readdirSync(currentDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+
+    entries.forEach((entry) => {
+      if (!entry.isDirectory()) {
+        return;
+      }
+
+      const childRelativeDir = relativeDir
+        ? path.posix.join(relativeDir, toPosixPath(entry.name))
+        : toPosixPath(entry.name);
+
+      pending.push(childRelativeDir);
+
+      const remoteDir = path.posix.join(remoteRoot, childRelativeDir);
+      remoteDirs.push(remoteDir.startsWith('/') ? remoteDir : `/${remoteDir}`);
+    });
+  }
+
+  return remoteDirs;
+}
+
 function buildVerificationCommand(paths, mode) {
   if (mode === 'import') {
     if (paths.isDirectory) {
-      return '';
+      const directoryTargets = getDirectoryVerificationTargets(paths);
+      if (directoryTargets.length === 0) {
+        return '';
+      }
+
+      const warningPrefix = `DW Files WARNING: upload folder could not be verified for ${paths.workspaceRelativePath}`;
+      return directoryTargets
+        .map((remoteDirPath) => {
+          const warning = `${warningPrefix} (${remoteDirPath})`;
+          return `dw files ${shellQuote(remoteDirPath)} -l >/dev/null 2>&1 || echo ${shellQuote(warning)}`;
+        })
+        .join(' && ');
     }
 
     const remoteDirPath = paths.remotePath;
@@ -362,7 +417,10 @@ function runDwFilesBatch(pathsInput, mode) {
 
         if (mode === 'import') {
           // Import expects: local source path, then remote destination path.
-          transferCommand = `dw files ${shellQuote(paths.workspaceRelativePath)} ${shellQuote(paths.remotePath)} --import --overwrite --createEmpty${asDirectoryFlag}`;
+          const remoteDestinationPath = paths.isDirectory
+            ? paths.remoteDirectoryPath
+            : paths.remotePath;
+          transferCommand = `dw files ${shellQuote(paths.workspaceRelativePath)} ${shellQuote(remoteDestinationPath)} --import --overwrite --createEmpty${asDirectoryFlag}`;
         } else {
           // Export expects: remote source path, then local destination path.
           const remoteSourcePath = paths.contextRelativePath
@@ -370,7 +428,7 @@ function runDwFilesBatch(pathsInput, mode) {
             : '/';
           const localDestinationPath = shellQuote(path.posix.dirname(paths.workspaceRelativePath));
 
-          transferCommand = `dw files ${shellQuote(remoteSourcePath)} ${localDestinationPath} --export --overwrite${asDirectoryFlag}`;
+          transferCommand = `dw files ${shellQuote(remoteSourcePath)} ${localDestinationPath} --export --overwrite${paths.isDirectory ? asDirectoryFlag : ' --asFile'}`;
         }
 
         const verificationCommand = buildVerificationCommand(paths, mode);
