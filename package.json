@@ -1,8 +1,8 @@
 {
   "name": "dw-files",
-  "displayName": "DW Files",
-  "description": "Upload and download Dynamicweb files and folders from Explorer.",
-  "version": "0.0.5",
+  "displayName": "Truvio Files",
+  "description": "Upload and download Truvio Commerce files and folders from Explorer.",
+  "version": "0.0.6",
   "publisher": "carrot-solutions-pty-ltd",
   "author": {
     "name": "Carrot Solutions Pty Ltd"
@@ -30,7 +30,8 @@
     "dw",
     "files",
     "upload",
-    "download"
+    "download",
+    "truvio"
   ],
   "galleryBanner": {
     "color": "#1d6f42",

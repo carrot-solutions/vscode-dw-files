@@ -21,3 +21,12 @@ All notable changes to this project are documented in this file.
 
 - Fix folder upload destination so selected folders are created at their own remote path instead of uploading contents to the parent/root path.
 - Add recursive post-upload folder verification to check that the uploaded folder and all local subfolders exist on the server.
+
+## 0.0.5 - 2026-11-16
+
+- Fix folder uploads to use the selected folder's remote path and verify the uploaded folder and its subfolders.
+- Add the `--asFile` option to file downloads.
+
+## 0.0.6 - 2026-11-16
+
+- Rename the extension to Truvio Files and update its description and marketplace keywords.
