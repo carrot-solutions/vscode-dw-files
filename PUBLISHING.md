@@ -11,6 +11,7 @@ Login to VS Marketplace publisher:
 ```sh
 vsce login carrot-solutions-pty-ltd
 ```
+Get new PAT: https://dev.azure.com/carrot-solutions/_usersSettings/tokens
 
 When prompted, paste your Azure DevOps Personal Access Token (PAT).
 
