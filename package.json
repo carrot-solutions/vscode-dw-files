@@ -2,7 +2,7 @@
   "name": "dw-files",
   "displayName": "Truvio Files",
   "description": "Upload and download Truvio Commerce files and folders from Explorer.",
-  "version": "0.0.6",
+  "version": "0.0.9",
   "publisher": "carrot-solutions-pty-ltd",
   "author": {
     "name": "Carrot Solutions Pty Ltd"
@@ -65,6 +65,10 @@
         "title": "DW: Download Selected Folder"
       },
       {
+        "command": "dw.deploySelectedFolder",
+        "title": "DW: Deploy Selected Folder"
+      },
+      {
         "command": "dw.uploadSelectedFileWithProfile",
         "title": "DW: Switch Profile"
       }
@@ -92,8 +96,13 @@
           "when": "resourceScheme == file && explorerResourceIsFolder && dwUpload.configValid"
         },
         {
-          "command": "dw.uploadSelectedFileWithProfile",
+          "command": "dw.deploySelectedFolder",
           "group": "navigation@100",
+          "when": "resourceScheme == file && explorerResourceIsFolder && dwUpload.configValid"
+        },
+        {
+          "command": "dw.uploadSelectedFileWithProfile",
+          "group": "navigation@101",
           "when": "resourceScheme == file && dwUpload.configValid"
         }
       ]

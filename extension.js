@@ -10,6 +10,11 @@ const DEFAULT_COMMON_SETTINGS = {
 const DEFAULT_PROFILE = {
   name: 'default',
   env: 'dw-staging',
+  host: '',
+  auth: 'oauth',
+  clientIdEnv: 'DW_CLIENT_ID',
+  clientSecretEnv: 'DW_CLIENT_SECRET',
+  apiKeyEnv: 'DW_API_KEY',
   uploadOnSave: false
 };
 const DEFAULT_SETTINGS = {
@@ -34,7 +39,13 @@ function isValidConfigObject(parsed) {
 }
 
 function isValidProfileObject(profile) {
-  return Boolean(profile && typeof profile.env === 'string' && profile.env.trim());
+  return Boolean(
+    profile &&
+    (
+      (typeof profile.host === 'string' && profile.host.trim()) ||
+      (typeof profile.env === 'string' && profile.env.trim())
+    )
+  );
 }
 
 function normalizeProfile(profile, index) {
@@ -42,12 +53,29 @@ function normalizeProfile(profile, index) {
   const normalizedName = typeof profile.name === 'string' && profile.name.trim()
     ? profile.name.trim()
     : fallbackName;
+  const normalizedHost = typeof profile.host === 'string' && profile.host.trim()
+    ? profile.host.trim()
+    : '';
+  const normalizedEnv = typeof profile.env === 'string' && profile.env.trim()
+    ? profile.env.trim()
+    : '';
 
   return {
     name: normalizedName,
-    env: typeof profile.env === 'string' && profile.env.trim()
-      ? profile.env.trim()
-      : DEFAULT_PROFILE.env,
+    env: normalizedEnv,
+    host: normalizedHost,
+    auth: typeof profile.auth === 'string' && ['oauth', 'apiKey'].includes(profile.auth)
+      ? profile.auth
+      : DEFAULT_PROFILE.auth,
+    clientIdEnv: typeof profile.clientIdEnv === 'string' && /^[A-Z_][A-Z0-9_]*$/i.test(profile.clientIdEnv)
+      ? profile.clientIdEnv
+      : DEFAULT_PROFILE.clientIdEnv,
+    clientSecretEnv: typeof profile.clientSecretEnv === 'string' && /^[A-Z_][A-Z0-9_]*$/i.test(profile.clientSecretEnv)
+      ? profile.clientSecretEnv
+      : DEFAULT_PROFILE.clientSecretEnv,
+    apiKeyEnv: typeof profile.apiKeyEnv === 'string' && /^[A-Z_][A-Z0-9_]*$/i.test(profile.apiKeyEnv)
+      ? profile.apiKeyEnv
+      : DEFAULT_PROFILE.apiKeyEnv,
     uploadOnSave: Boolean(profile.uploadOnSave)
   };
 }
@@ -92,6 +120,48 @@ async function updateUploadMenuVisibility() {
 
 function shellQuote(text) {
   return `'${String(text).replace(/'/g, `'\\''`)}'`;
+}
+
+function buildCliV2AuthArgs(profile) {
+  if (!profile.host) {
+    return '';
+  }
+
+  const hostArgs = `--host ${shellQuote(profile.host)}`;
+  if (profile.auth === 'apiKey') {
+    return `${hostArgs} --apiKey "$${profile.apiKeyEnv}"`;
+  }
+  if (profile.auth === 'oauth') {
+    return `${hostArgs} --auth oauth --clientIdEnv ${shellQuote(profile.clientIdEnv)} --clientSecretEnv ${shellQuote(profile.clientSecretEnv)}`;
+  }
+  return hostArgs;
+}
+
+function buildCliV2ResponseHandler(successMessage, showRemoteConflicts = false) {
+  const script = [
+    "let response = '';",
+    "process.stdin.setEncoding('utf8');",
+    "process.stdin.on('data', (chunk) => { response += chunk; });",
+    "process.stdin.on('end', () => {",
+    '  try {',
+    '    const result = JSON.parse(response);',
+    `    if (result.ok) { console.log(${JSON.stringify(successMessage)}); return; }`,
+    "    const messages = Array.isArray(result.errors) ? result.errors.map((error) => error && error.message).filter(Boolean) : [];",
+    `    const remoteChanges = ${showRemoteConflicts} && Array.isArray(result.errors) ? result.errors.flatMap((error) => error && error.details && Array.isArray(error.details.conflicts) ? error.details.conflicts : []) : [];`,
+    "    console.error(messages.join('\\n') || `Dynamicweb CLI operation failed (status ${result.status ?? 'unknown'}).`);",
+    "    if (remoteChanges.length > 0) {",
+    "      console.error('Remote files changed since the last sync:');",
+    "      remoteChanges.forEach((file) => console.error(' - ' + (file.path || 'unknown path') + (file.conflict ? ' (' + file.conflict + ')' : '')));",
+    '    }',
+    '    process.exitCode = 1;',
+    '  } catch {',
+    "    console.error('Dynamicweb CLI returned an invalid JSON response.');",
+    '    process.exitCode = 1;',
+    '  }',
+    '});'
+  ].join('\n');
+
+  return `| node -e ${shellQuote(script)}`;
 }
 
 function toPosixPath(text) {
@@ -313,78 +383,21 @@ function runDownload(paths) {
   runDwFilesBatch(paths, 'export');
 }
 
-function getDirectoryVerificationTargets(paths) {
-  if (!paths.isDirectory) {
-    return [];
+async function runDeploy(paths) {
+  const selection = paths.length === 1
+    ? paths[0].contextRelativePath || paths[0].workspaceRelativePath
+    : `${paths.length} folders`;
+  const confirmation = await vscode.window.showWarningMessage(
+    `Deploy ${selection}? This replaces the remote folder contents and removes files that are not in the local folder.`,
+    { modal: true },
+    'Deploy'
+  );
+
+  if (confirmation !== 'Deploy') {
+    return;
   }
 
-  const localRoot = path.join(paths.workspaceRoot, paths.workspaceRelativePath);
-  const remoteRoot = paths.remoteDirectoryPath || '/';
-  const remoteDirs = [remoteRoot];
-  const pending = [''];
-
-  while (pending.length > 0) {
-    const relativeDir = pending.pop();
-    const currentDir = relativeDir
-      ? path.join(localRoot, relativeDir)
-      : localRoot;
-
-    let entries = [];
-    try {
-      entries = fs.readdirSync(currentDir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-
-    entries.forEach((entry) => {
-      if (!entry.isDirectory()) {
-        return;
-      }
-
-      const childRelativeDir = relativeDir
-        ? path.posix.join(relativeDir, toPosixPath(entry.name))
-        : toPosixPath(entry.name);
-
-      pending.push(childRelativeDir);
-
-      const remoteDir = path.posix.join(remoteRoot, childRelativeDir);
-      remoteDirs.push(remoteDir.startsWith('/') ? remoteDir : `/${remoteDir}`);
-    });
-  }
-
-  return remoteDirs;
-}
-
-function buildVerificationCommand(paths, mode) {
-  if (mode === 'import') {
-    if (paths.isDirectory) {
-      const directoryTargets = getDirectoryVerificationTargets(paths);
-      if (directoryTargets.length === 0) {
-        return '';
-      }
-
-      const warningPrefix = `DW Files WARNING: upload folder could not be verified for ${paths.workspaceRelativePath}`;
-      return directoryTargets
-        .map((remoteDirPath) => {
-          const warning = `${warningPrefix} (${remoteDirPath})`;
-          return `dw files ${shellQuote(remoteDirPath)} -l >/dev/null 2>&1 || echo ${shellQuote(warning)}`;
-        })
-        .join(' && ');
-    }
-
-    const remoteDirPath = paths.remotePath;
-    const fileName = path.posix.basename(paths.contextRelativePath || paths.workspaceRelativePath);
-    const warning = `DW Files WARNING: upload could not be verified for ${paths.workspaceRelativePath}`;
-    return `dw files ${shellQuote(remoteDirPath)} -l -f | grep -F -- ${shellQuote(fileName)} >/dev/null || echo ${shellQuote(warning)}`;
-  }
-
-  if (paths.isDirectory) {
-    const warning = `DW Files WARNING: download could not be verified for ${paths.workspaceRelativePath}`;
-    return `[ -d ${shellQuote(paths.workspaceRelativePath)} ] || echo ${shellQuote(warning)}`;
-  }
-
-  const warning = `DW Files WARNING: download could not be verified for ${paths.workspaceRelativePath}`;
-  return `[ -f ${shellQuote(paths.workspaceRelativePath)} ] || echo ${shellQuote(warning)}`;
+  runDwFilesBatch(paths, 'deploy');
 }
 
 function runDwFilesBatch(pathsInput, mode) {
@@ -409,10 +422,11 @@ function runDwFilesBatch(pathsInput, mode) {
   grouped.forEach((groupPaths) => {
     const [first] = groupPaths;
     const commands = [
+      'set -o pipefail',
       `cd ${shellQuote(first.workspaceRoot)}`,
-      `dw env ${shellQuote(first.profile.env)}`,
       ...groupPaths.map((paths) => {
         const asDirectoryFlag = paths.isDirectory ? ' --asDirectory' : '';
+        const authArgs = buildCliV2AuthArgs(paths.profile);
         let transferCommand;
 
         if (mode === 'import') {
@@ -420,23 +434,25 @@ function runDwFilesBatch(pathsInput, mode) {
           const remoteDestinationPath = paths.isDirectory
             ? paths.remoteDirectoryPath
             : paths.remotePath;
-          transferCommand = `dw files ${shellQuote(paths.workspaceRelativePath)} ${shellQuote(remoteDestinationPath)} --import --overwrite --createEmpty${asDirectoryFlag}`;
-        } else {
+          transferCommand = `dw files ${shellQuote(paths.workspaceRelativePath)} ${shellQuote(remoteDestinationPath)} --import --overwrite --createEmpty${asDirectoryFlag} ${authArgs} --output json`;
+        } else if (mode === 'export') {
           // Export expects: remote source path, then local destination path.
           const remoteSourcePath = paths.contextRelativePath
             ? `/${paths.contextRelativePath}`
             : '/';
           const localDestinationPath = shellQuote(path.posix.dirname(paths.workspaceRelativePath));
 
-          transferCommand = `dw files ${shellQuote(remoteSourcePath)} ${localDestinationPath} --export --overwrite${paths.isDirectory ? asDirectoryFlag : ' --asFile'}`;
+          transferCommand = `dw files ${shellQuote(remoteSourcePath)} ${localDestinationPath} --export --overwrite --changed-only --verify${paths.isDirectory ? asDirectoryFlag : ' --asFile'} ${authArgs} --output json`;
+        } else {
+          transferCommand = `dw files deploy ${shellQuote(paths.workspaceRelativePath)} ${shellQuote(paths.remoteDirectoryPath)} --fail-on-remote-change ${authArgs} --output json`;
         }
 
-        const verificationCommand = buildVerificationCommand(paths, mode);
-        if (!verificationCommand) {
-          return transferCommand;
-        }
-
-        return `${transferCommand} && ${verificationCommand}`;
+        const action = mode === 'import' ? 'Uploaded' : mode === 'export' ? 'Downloaded' : 'Deployed';
+        const successMessage = `DW Files: ${action} ${paths.contextRelativePath || paths.workspaceRelativePath} successfully.`;
+        const environmentCommand = !paths.profile.host && paths.profile.env
+          ? `dw env ${shellQuote(paths.profile.env)} --output json ${buildCliV2ResponseHandler(`Using Dynamicweb environment "${paths.profile.env}".`)} && `
+          : '';
+        return `${environmentCommand}${transferCommand} ${buildCliV2ResponseHandler(successMessage, mode === 'deploy')}`;
       })
     ];
 
@@ -466,7 +482,7 @@ function formatUriDisplayPath(uri, workspaceFolder) {
   return normalizeRelPath(relative || path.basename(uri.fsPath));
 }
 
-function processSelectedFiles(resource, selectedResources, runAction) {
+function processSelectedFiles(resource, selectedResources, runAction, options = {}) {
   const selectedUris = getSelectedUris(resource, selectedResources);
   if (selectedUris.length === 0) {
     vscode.window.showErrorMessage('Select one or more files or folders in Explorer first.');
@@ -485,6 +501,11 @@ function processSelectedFiles(resource, selectedResources, runAction) {
         ? formatUriDisplayPath(uri, workspaceFolder)
         : (uri && uri.scheme === 'file' ? path.basename(uri.fsPath) : '(selection)');
       failures.push(`${fileLabel}: ${paths.error}`);
+      return;
+    }
+
+    if (options.directoriesOnly && !paths.isDirectory) {
+      failures.push(`${formatUriDisplayPath(uri, vscode.workspace.getWorkspaceFolder(uri))}: Select a folder to deploy.`);
       return;
     }
 
@@ -521,6 +542,10 @@ function activate(context) {
 
   const downloadFolderDisposable = vscode.commands.registerCommand('dw.downloadSelectedFolder', async (resource, selectedResources) => {
     processSelectedFiles(resource, selectedResources, runDownload);
+  });
+
+  const deployFolderDisposable = vscode.commands.registerCommand('dw.deploySelectedFolder', async (resource, selectedResources) => {
+    processSelectedFiles(resource, selectedResources, runDeploy, { directoriesOnly: true });
   });
 
   const uploadWithProfileDisposable = vscode.commands.registerCommand('dw.uploadSelectedFileWithProfile', async (resource, selectedResources) => {
@@ -563,6 +588,7 @@ function activate(context) {
   context.subscriptions.push(downloadDisposable);
   context.subscriptions.push(uploadFolderDisposable);
   context.subscriptions.push(downloadFolderDisposable);
+  context.subscriptions.push(deployFolderDisposable);
   context.subscriptions.push(uploadWithProfileDisposable);
 
   const settingsWatcher = vscode.workspace.createFileSystemWatcher('**/.vscode/dw-files.json');

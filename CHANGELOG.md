@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.0.9 - 2026-12-08
+
+- Downloads only changed files and verifies downloaded checksums.
+
+## 0.0.8 - 2026-12-08
+
+- Added a confirmed folder deploy command with remote-change conflict reporting.
+
+## 0.0.7 - 2026-12-08
+
+- Updated generated commands for Dynamicweb CLI 2.x.
+- Added per-profile `host` and OAuth/API-key authentication settings.
+- Added structured JSON response handling for clear success and error messages.
+
 ## 0.0.1 - 2026-07-13
 
 - Added Explorer commands to upload and download selected files.
