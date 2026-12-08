@@ -2,7 +2,7 @@
   "name": "dw-files",
   "displayName": "Truvio Files",
   "description": "Upload and download Truvio Commerce files and folders from Explorer.",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "publisher": "carrot-solutions-pty-ltd",
   "author": {
     "name": "Carrot Solutions Pty Ltd"

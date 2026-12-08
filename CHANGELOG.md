@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.0.10 - 2026-12-08
+
+- Keep generated CLI response handlers on one line for interactive shell compatibility.
+
 ## 0.0.9 - 2026-12-08
 
 - Downloads only changed files and verifies downloaded checksums.

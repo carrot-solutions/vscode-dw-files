@@ -159,7 +159,7 @@ function buildCliV2ResponseHandler(successMessage, showRemoteConflicts = false) 
     '    process.exitCode = 1;',
     '  }',
     '});'
-  ].join('\n');
+  ].join(' ');
 
   return `| node -e ${shellQuote(script)}`;
 }
